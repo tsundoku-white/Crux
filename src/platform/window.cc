@@ -14,6 +14,7 @@ void Window::framebuffer_size_callback(GLFWwindow *window, int width, int height
 
 void Window::init()
 {
+  glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
   // init glfw.
   if (!glfwInit())
   {
@@ -42,13 +43,21 @@ void Window::init()
 void Window::destroy()
 {
   // check if m_handle is valid before destroying window.
-  if (m_handle)
-    glfwDestroyWindow(m_handle);
+  if (m_handle) glfwDestroyWindow(m_handle);
   // clear resources
   glfwTerminate();
 }
 
 // glfw pass throught functions
-bool Window::shouldClose() { return glfwWindowShouldClose(m_handle); }
-void Window::setShouldClose(bool value) { glfwSetWindowShouldClose(m_handle, value); }
-void Window::pollEvents() { glfwPollEvents(); }
+bool Window::shouldClose()
+{
+  return glfwWindowShouldClose(m_handle);
+}
+void Window::setShouldClose(bool value)
+{
+  glfwSetWindowShouldClose(m_handle, value);
+}
+void Window::pollEvents()
+{
+  glfwPollEvents();
+}

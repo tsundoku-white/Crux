@@ -18,8 +18,7 @@ void ResourceManager::updateCamera()
     const Camera    *camera    = cameras.get(id);
     const Transform *transform = transforms.get(id);
 
-    if (!camera || !transform)
-      continue;
+    if (!camera || !transform) continue;
 
     if (m_prespectiveUpdate)
     {
@@ -29,10 +28,10 @@ void ResourceManager::updateCamera()
         glm::perspective(glm::radians(camera->fov), m_aspectRatio, camera->near, camera->far);
       m_ubo.projectionMatrix[1][1] *= -1.f;
       m_ubo.cameraPos = glm::vec4(transform->location, 1.f);
-      m_ubo.debugView = false;
+      m_ubo.debugView = 0;
     }
     m_ubo.viewMatrix =
-      glm::lookAt(transform->location, transform->location + transform->forward, transform->up);
+      glm::lookAt(transform->location, transform->location + transform->forward(), transform->up());
     m_descriptor->uploadToGPU(m_currentFrame, &m_ubo, sizeof(UBO), 0);
     break;
   }
@@ -41,16 +40,8 @@ void ResourceManager::updateCamera()
 void ResourceManager::updateTransform()
 {
   auto &transforms = m_registry->pool<Transform>();
-  for (EntityID id : transforms.entities())
-  {
-    Transform *transform = transforms.get(id);
-    {
-      transform->rotation = glm::normalize(transform->rotation);
-      transform->forward  = transform->rotation * glm::vec3(0, 0, -1);
-      transform->right    = transform->rotation * glm::vec3(1, 0, 0);
-      transform->up       = transform->rotation * glm::vec3(0, 1, 0);
-    }
-  }
+  for (Transform &t : transforms.data())
+    t.rotation = glm::normalize(t.rotation);
 }
 
 bool ResourceManager::uploadMesh(Mesh &mesh)
@@ -68,12 +59,43 @@ bool ResourceManager::uploadMesh(Mesh &mesh)
 
   mesh.indexCount = static_cast<uint32_t>(mesh.indexData.size());
   mesh.vertexBuffer.createStatic(m_context, m_command, BufferKind::Vertex, mesh.vertexData.data(),
-                                 std::span {mesh.vertexData}.size_bytes());
+                                 std::span{mesh.vertexData}.size_bytes());
   mesh.indexBuffer.createStatic(m_context, m_command, BufferKind::Index, mesh.indexData.data(),
-                                std::span {mesh.indexData}.size_bytes());
+                                std::span{mesh.indexData}.size_bytes());
   return true;
 }
 
+void ResourceManager::updateLight()
+{
+  auto &lights     = m_registry->pool<Light>();
+  auto &transforms = m_registry->pool<Transform>();
+
+  m_ubo.lightViewProj = glm::mat4(1.f);
+  m_ubo.lightDir      = glm::vec4(0.f, -1.f, 0.f, 0.f);
+  m_ubo.lightColor    = glm::vec4(1.f);
+
+  for (EntityID id : lights.entities())
+  {
+    const Light     *light = lights.get(id);
+    const Transform *t     = transforms.get(id);
+    if (!light || !t) continue;
+
+    const glm::vec3 travelDir = glm::normalize(t->forward());
+
+    const glm::vec3 eye  = t->location - travelDir * light->shadowDistance;
+    const glm::vec3 up   = std::abs(travelDir.y) > 0.99f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+    const glm::mat4 view = glm::lookAt(eye, light->shadowCenter, up);
+
+    const float h    = light->shadowExtent;
+    glm::mat4   proj = glm::orthoRH_ZO(-h, h, -h, h, 0.1f, light->shadowDistance * 2.f);
+    proj[1][1] *= -1.f;
+
+    m_ubo.lightViewProj = proj * view;
+    m_ubo.lightDir      = glm::vec4(travelDir, 0.f);
+    m_ubo.lightColor    = glm::vec4(light->color * light->intensity, 1.f);
+    break;
+  }
+}
 void ResourceManager::createModels()
 {
   auto &meshs = m_registry->pool<Mesh>();
@@ -90,8 +112,7 @@ void ResourceManager::cacheSkybox()
   for (EntityID id : skyboxes.entities())
   {
     Skybox *sky = skyboxes.get(id);
-    if (!sky || sky->mesh.indexBuffer.valid())
-      continue; // already uploaded
+    if (!sky || sky->mesh.indexBuffer.valid()) continue; // already uploaded
 
     uploadMesh(sky->mesh);
     sky->textureIndex = m_textures->loadHDR(*m_context, *m_command, sky->texturePath);
@@ -124,11 +145,9 @@ void ResourceManager::buildDrawCalls()
   {
     const Mesh      *mesh      = meshes.get(id);
     const Transform *transform = transforms.get(id);
-    ObjectData       obj {};
-    if (!mesh || !transform || !mesh->indexBuffer.valid())
-      continue;
-    if (m_objects.size() >= MAX_OBJECTS)
-      break;
+    ObjectData       obj{};
+    if (!mesh || !transform || !mesh->indexBuffer.valid()) continue;
+    if (m_objects.size() >= MAX_OBJECTS) break;
     auto &materials = m_registry->pool<Material>();
     if (const Material *mat = materials.get(id))
     {
@@ -146,6 +165,7 @@ void ResourceManager::buildDrawCalls()
     d.vertexBuffer  = mesh->vertexBuffer.handle();
     d.indexBuffer   = mesh->indexBuffer.handle();
     d.indexCount    = mesh->indexCount;
+    d.instanceCount = 1;
     d.firstInstance = static_cast<uint32_t>(m_objects.size());
 
     m_objects.push_back(obj);
@@ -157,10 +177,9 @@ void ResourceManager::buildDrawCalls()
   for (EntityID id : skyboxes.entities())
   {
     const Skybox *sky = skyboxes.get(id);
-    if (!sky || !sky->mesh.indexBuffer.valid() || m_objects.size() >= MAX_OBJECTS)
-      continue;
+    if (!sky || !sky->mesh.indexBuffer.valid() || m_objects.size() >= MAX_OBJECTS) continue;
 
-    ObjectData obj {};
+    ObjectData obj{};
     obj.model        = glm::mat4(1.f); // unused by the sky shader
     obj.textureIndex = sky->textureIndex;
 
@@ -207,10 +226,10 @@ void ResourceManager::update(uint32_t currentFrame)
   cacheSkybox();
   updateTransform();
   buildDrawCalls();
+  updateLight();
   updateCamera();
 
-  if (m_prespectiveUpdate)
-    m_prespectiveUpdate = false;
+  if (m_prespectiveUpdate) m_prespectiveUpdate = false;
 }
 
 void ResourceManager::destroy()
@@ -247,8 +266,7 @@ bool ResourceManager::loadMeshData(std::vector<Vertex>   &vertices,
   cgltf_options options = {};
   cgltf_data   *data    = nullptr;
 
-  if (cgltf_parse_file(&options, path.c_str(), &data) != cgltf_result_success)
-    return false;
+  if (cgltf_parse_file(&options, path.c_str(), &data) != cgltf_result_success) return false;
 
   if (cgltf_load_buffers(&options, data, path.c_str()) != cgltf_result_success
       || cgltf_validate(data) != cgltf_result_success)
@@ -264,22 +282,20 @@ bool ResourceManager::loadMeshData(std::vector<Vertex>   &vertices,
     for (size_t p = 0; p < mesh.primitives_count; ++p)
     {
       const cgltf_primitive &prim = mesh.primitives[p];
-      if (prim.type != cgltf_primitive_type_triangles)
-        continue;
+      if (prim.type != cgltf_primitive_type_triangles) continue;
 
       // Position accessor decides the vertex count
       const cgltf_accessor *posAcc = nullptr;
       for (size_t a = 0; a < prim.attributes_count; ++a)
         if (prim.attributes[a].type == cgltf_attribute_type_position)
           posAcc = prim.attributes[a].data;
-      if (!posAcc)
-        continue;
+      if (!posAcc) continue;
 
       const uint32_t baseVertex = static_cast<uint32_t>(vertices.size());
       vertices.resize(baseVertex + posAcc->count);
 
       for (size_t i = 0; i < posAcc->count; ++i)
-        vertices[baseVertex + i].color = glm::vec3 {1, 1, 1};
+        vertices[baseVertex + i].color = glm::vec3{1, 1, 1};
 
       for (size_t a = 0; a < prim.attributes_count; ++a)
       {
@@ -290,8 +306,7 @@ bool ResourceManager::loadMeshData(std::vector<Vertex>   &vertices,
         {
           Vertex &v    = vertices[baseVertex + i];
           float   f[4] = {0, 0, 0, 1};
-          if (!cgltf_accessor_read_float(acc, i, f, 4))
-            continue;
+          if (!cgltf_accessor_read_float(acc, i, f, 4)) continue;
 
           switch (attr.type)
           {
@@ -302,12 +317,10 @@ bool ResourceManager::loadMeshData(std::vector<Vertex>   &vertices,
               v.normal = {f[0], f[1], f[2]};
               break;
             case cgltf_attribute_type_texcoord:
-              if (attr.index == 0)
-                v.uv = {f[0], f[1]};
+              if (attr.index == 0) v.uv = {f[0], f[1]};
               break;
             case cgltf_attribute_type_color:
-              if (attr.index == 0)
-                v.color = glm::vec3 {1, 1, 1} * glm::vec3(f[0], f[1], f[2]);
+              if (attr.index == 0) v.color = glm::vec3{1, 1, 1} * glm::vec3(f[0], f[1], f[2]);
               break;
             default:
               break;

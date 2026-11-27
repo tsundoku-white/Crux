@@ -8,6 +8,7 @@
 #include "components/mesh.hh"
 #include "components/skybox.hh"
 #include "components/material.hh"
+#include "components/light.hh"
 
 #include <cstdint>
 #include <memory>
@@ -28,13 +29,12 @@ public:
   {
     auto key = std::type_index(typeid(T));
     auto it  = m_pools.find(key);
-    if (it == m_pools.end())
-      it = m_pools.emplace(key, std::make_unique<Component<T>>()).first;
+    if (it == m_pools.end()) it = m_pools.emplace(key, std::make_unique<Component<T>>()).first;
     return static_cast<Component<T> &>(*it->second);
   }
 
   template <typename T> std::vector<T> &getComponentView() { return pool<T>().getComponents(); }
-  std::vector<uint32_t>                 getEntityView() { return m_denseEntity; }
+  std::vector<uint32_t> getEntityView() { return m_denseEntity; }
 
 private:
   uint32_t m_nextID = 1;
@@ -56,7 +56,10 @@ template <typename T> Entity &Entity::remove()
   m_registry->pool<T>().remove(m_id);
   return *this;
 }
-template <typename T> bool Entity::has() const { return m_registry->pool<T>().has(m_id); }
+template <typename T> bool Entity::has() const
+{
+  return m_registry->pool<T>().has(m_id);
+}
 
 template <typename T> T &Entity::get()
 {

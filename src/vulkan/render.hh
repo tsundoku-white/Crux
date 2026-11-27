@@ -5,6 +5,7 @@
 #include "src/vulkan/depth_buffer.hh"
 #include "src/vulkan/msaa.hh"
 #include "src/resource/texture_manager.hh"
+#include "src/vulkan/shadow_map.hh"
 
 class Command;
 class Context;
@@ -28,12 +29,18 @@ private:
 
   DepthBuffer *m_depthBuffer;
   Msaa        *m_msaa;
+  ShadowMap   *m_shadowMap;
 
+  void createFinishedSemaphores(uint32_t count);
   void createSyncObjects(uint32_t imageCount);
   void recreate(Context &context, Command &command, ResourceManager &resourceManger);
 
 public:
-  void init(Context &context, Command &command, DepthBuffer &depth_buffer, Msaa &msaa);
+  void init(Context     &context,
+            Command     &command,
+            DepthBuffer &depthBuffer,
+            Msaa        &msaa,
+            ShadowMap   &shadowMap);
   void destroy();
   void draw(Context         &context,
             Window          &window,

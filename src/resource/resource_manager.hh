@@ -39,6 +39,7 @@ private:
   void updateCamera();
   void updateTransform();
   void updateModel();
+  void updateLight();
 
   bool
   loadMeshData(std::vector<Vertex> &vertex, std::vector<uint32_t> &index, const std::string &path);

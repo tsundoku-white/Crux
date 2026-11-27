@@ -6,7 +6,21 @@
 #include "src/vulkan/depth_buffer.hh"
 #include "src/vulkan/descriptor.hh"
 #include "src/vulkan/pipeline.hh"
+#include "src/vulkan/shadow_map.hh"
 #include <chrono>
+
+void Render::createFinishedSemaphores(uint32_t count)
+{
+  for (VkSemaphore s : m_finishedSemaphores)
+    vkDestroySemaphore(m_device, s, nullptr);
+  m_finishedSemaphores.assign(count, VK_NULL_HANDLE);
+
+  VkSemaphoreCreateInfo info{};
+  info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+  for (VkSemaphore &s : m_finishedSemaphores)
+    if (vkCreateSemaphore(m_device, &info, nullptr, &s) != VK_SUCCESS)
+      throw std::runtime_error("failed to create semaphore");
+}
 
 void Render::createSyncObjects(uint32_t imageCount)
 {
@@ -16,10 +30,10 @@ void Render::createSyncObjects(uint32_t imageCount)
   m_inFlight.resize(m_frameInFlight);            // per frame in flight
   m_finishedSemaphores.resize(imageCount);       // per swapchain image
 
-  VkSemaphoreCreateInfo semaphoreInfo {};
+  VkSemaphoreCreateInfo semaphoreInfo{};
   semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 
-  VkFenceCreateInfo fenceInfo {};
+  VkFenceCreateInfo fenceInfo{};
   fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
   fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
@@ -41,6 +55,9 @@ void Render::createSyncObjects(uint32_t imageCount)
 
 void Render::recreate(Context &context, Command &command, ResourceManager &resourceManger)
 {
+  if (context.getImageCount() != m_finishedSemaphores.size())
+    createFinishedSemaphores(context.getImageCount());
+
   context.recreateSwapchain();
   resourceManger.setProjectionUpdate(true);
   m_depthBuffer->destroy();
@@ -48,11 +65,15 @@ void Render::recreate(Context &context, Command &command, ResourceManager &resou
 
   // msaa first: the depth buffer takes its sample count from it. getSamples() is the clamped
   // value chosen at startup, so the sample count survives a resize.
-  m_msaa->init(context, command, context.getImageFormat(), m_msaa->getSamples());
+  m_msaa->init(context, command, m_msaa->getSamples());
   m_depthBuffer->init(context, command, *m_msaa);
 }
+void Render::init(Context     &context,
+                  Command     &command,
+                  DepthBuffer &depthBuffer,
+                  Msaa        &msaa,
+                  ShadowMap   &shadowMap)
 
-void Render::init(Context &context, Command &command, DepthBuffer &depthBuffer, Msaa &msaa)
 {
   m_device         = context.getDevice();
   m_swapchain      = context.getSwapchain();
@@ -61,6 +82,7 @@ void Render::init(Context &context, Command &command, DepthBuffer &depthBuffer, 
   m_commandBuffers = command.getBuffers();
   m_depthBuffer    = &depthBuffer;
   m_msaa           = &msaa;
+  m_shadowMap      = &shadowMap;
   createSyncObjects(context.getImageCount());
 }
 
@@ -98,12 +120,13 @@ void Render::draw(Context         &context,
   resourceManger.update(m_currentFrame);
 
   command->record(m_currentFrame, imageIndex, context, pipeline, descriptor, textures.getSet(),
-                  *m_depthBuffer, *m_msaa, resourceManger.drawCalls(), resourceManger.skyDraw());
+                  *m_depthBuffer, *m_msaa, *m_shadowMap, resourceManger.drawCalls(),
+                  resourceManger.skyDraw());
   VkSemaphore          waitSemaphores[]   = {m_availableSemaphores[m_currentFrame]};
   VkPipelineStageFlags waitStages[]       = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
   VkSemaphore          signalSemaphores[] = {m_finishedSemaphores[imageIndex]};
 
-  VkSubmitInfo submitInfo {};
+  VkSubmitInfo submitInfo{};
   submitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
   submitInfo.waitSemaphoreCount   = 1;
   submitInfo.pWaitSemaphores      = waitSemaphores;
@@ -116,7 +139,7 @@ void Render::draw(Context         &context,
   if (vkQueueSubmit(m_graphicsQueue, 1, &submitInfo, m_inFlight[m_currentFrame]) != VK_SUCCESS)
     throw std::runtime_error("failed to submit draw command buffer!");
 
-  VkPresentInfoKHR presentInfo {};
+  VkPresentInfoKHR presentInfo{};
   presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
   presentInfo.waitSemaphoreCount = 1;
   presentInfo.pWaitSemaphores    = signalSemaphores;

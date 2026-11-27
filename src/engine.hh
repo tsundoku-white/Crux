@@ -5,6 +5,7 @@
 #include "src/platform/input.hh"
 #include "src/vulkan/context.hh"
 #include "src/vulkan/descriptor.hh"
+#include "src/core/settings.hh"
 #include "src/vulkan/msaa.hh"
 #include "src/vulkan/pipeline.hh"
 #include "src/vulkan/command.hh"
@@ -13,6 +14,7 @@
 #include "src/vulkan/render.hh"
 #include "src/vulkan/depth_buffer.hh"
 #include "src/resource/resource_manager.hh"
+#include "src/vulkan/shadow_map.hh"
 
 class Engine
 {
@@ -27,6 +29,7 @@ private:
   ResourceManager m_resourceManager;
   DepthBuffer     m_depthBuffer;
   Msaa            m_msaa;
+  ShadowMap       m_shadowMap;
   Render          m_render;
 
 public:
@@ -40,9 +43,6 @@ public:
   Input    input;
   Registry registery;
 
-  float    deltaTime        = 0;
-  uint32_t frames_in_flight = 3;
-  bool     enable_msaa      = true;
-  uint32_t sample_msaa      = 8;
-  bool     enable_vsync     = true;
+  float    deltaTime = 0;
+  Settings settings;
 };

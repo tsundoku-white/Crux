@@ -116,6 +116,7 @@ add_executable(Crux
   src/vulkan/image.cc
   src/vulkan/depth_buffer.cc 
   src/vulkan/msaa.cc 
+  src/vulkan/shadow_map.cc 
 
   src/resource/texture_manager.cc
   src/resource/resource_manager.cc
@@ -171,18 +172,31 @@ set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders")
 set(SHADER_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/assets/shaders")
 file(MAKE_DIRECTORY ${SHADER_OUT_DIR})
 
+# Library-only shaders: #included by other shaders, not compiled standalone
+set(SHADER_LIBRARY_FILES common.slang)
+
 file(GLOB SLANG_SOURCES CONFIGURE_DEPENDS "${SHADER_SRC_DIR}/*.slang")
 
 set(SPV_OUTPUTS "")
 foreach(SRC ${SLANG_SOURCES})
+  get_filename_component(FILENAME ${SRC} NAME)   # e.g. "common.slang"
+
+  # skip library-only files
+  if(FILENAME IN_LIST SHADER_LIBRARY_FILES)
+    continue()
+  endif()
+
   get_filename_component(NAME ${SRC} NAME_WE)
   set(OUT "${SHADER_OUT_DIR}/${NAME}.spv")
 
   add_custom_command(
     OUTPUT  ${OUT}
-    COMMAND slangc ${SRC} -target spirv -o ${OUT}
-    DEPENDS ${SRC}          
-    COMMENT "Compiling ${NAME}.slang -> ${NAME}.spv"
+    COMMAND slangc ${SRC}
+            -target spirv
+            -fvk-use-entrypoint-name
+            -o ${OUT}
+    DEPENDS ${SRC} ${SHADER_SRC_DIR}/common.slang
+    COMMENT "Compiling ${NAME}.slang (all entry points) -> ${NAME}.spv"
     VERBATIM
   )
   list(APPEND SPV_OUTPUTS ${OUT})

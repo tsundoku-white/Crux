@@ -1,6 +1,7 @@
 #include "msaa.hh"
 #include "src/vulkan/command.hh"
 #include "src/vulkan/context.hh"
+#include "src/vulkan/image.hh"
 #include <algorithm>
 #include <bit>
 
@@ -15,26 +16,23 @@ VkSampleCountFlagBits Msaa::getMaxUsableSampleCount(Context &context)
   return static_cast<VkSampleCountFlagBits>(std::bit_floor(counts));
 }
 
-void Msaa::init(Context &context, Command &command, VkFormat colorFormat, uint32_t samples)
+void Msaa::init(Context &context, Command &command, Samples samples)
 {
   const uint32_t maxSamples = getMaxUsableSampleCount(context);
-  m_samples =
-    static_cast<VkSampleCountFlagBits>(std::bit_floor(std::clamp(samples, 1u, maxSamples)));
-
+  m_samples                 = static_cast<Samples>(
+    std::bit_floor(std::clamp(static_cast<uint32_t>(samples), 1u, maxSamples)));
   m_image.destroy();
 
-  if (m_samples == VK_SAMPLE_COUNT_1_BIT)
+  if (m_samples == Samples::X1)
     return;
 
   const VkExtent2D extent = context.getExtent2D();
 
-  m_image.allocate(context, extent.width, extent.height, 1, colorFormat,
-                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0, m_samples);
+  m_image.allocate(context, extent.width, extent.height, 1, Format::BGRA8_Srgb, Usage::ColorTarget,
+                   0, m_samples);
+
   m_image.createView(VK_IMAGE_ASPECT_COLOR_BIT);
   VkCommandBuffer cmd = command.onceStart();
-  m_image.transition(cmd, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                     VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE,
-                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                     VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0, 1);
+  m_image.transition(cmd, ImageState::Undefined, ImageState::ColorAttachment, 0, 1);
   command.onceEnd(cmd);
 }

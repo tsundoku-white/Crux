@@ -9,13 +9,8 @@ class Command;
 class DepthBuffer
 {
 private:
-  VkFormat m_format = {};
-  Image    m_image;
-
-  bool hasStencil(VkFormat format)
-  {
-    return format == VK_FORMAT_D32_SFLOAT_S8_UINT || format == VK_FORMAT_D24_UNORM_S8_UINT;
-  }
+  Format m_format;
+  Image  m_image;
 
 public:
   void init(Context &context, Command &command, Msaa &msaa);

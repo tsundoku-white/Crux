@@ -11,6 +11,7 @@ class Buffer;
 class DepthBuffer;
 class Msaa;
 struct DrawCall;
+class ShadowMap;
 
 class Command
 {
@@ -37,6 +38,7 @@ public:
               VkDescriptorSet                textureSet,
               DepthBuffer                   &depthBuffer,
               Msaa                          &msaa,
+              ShadowMap                     &shadow,
               std::span<const DrawCall>      drawCalls,
               const std::optional<DrawCall> &skyDraw);
 

@@ -45,4 +45,5 @@ public:
 
   VkDescriptorSetLayout getLayout() const { return m_layout; }
   const std::vector<VkDescriptorSet> &getSets() const { return m_sets; }
+  void setShadowMap(VkImageView view, VkSampler sampler);
 };

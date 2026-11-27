@@ -32,7 +32,7 @@ BraceWrapping:
   SplitEmptyRecord: false
   SplitEmptyNamespace: false
 
-  # -- Alignment -----------------------------------------------------------
+# -- Alignment -----------------------------------------------------------
 # Variable names and `=` line up in consecutive runs; blank lines and
 # comments break a run, so unrelated groups don't stretch each other.
 AlignConsecutiveDeclarations:
@@ -60,10 +60,10 @@ BinPackArguments: true
 # -- Pointers / braced lists / short forms -------------------------------
 PointerAlignment: Right
 Cpp11BracedListStyle: true
-SpaceBeforeCpp11BracedList: true 
+SpaceBeforeCpp11BracedList: false # `T{}` instead of `T {}`
 AllowShortFunctionsOnASingleLine: InlineOnly
 AllowShortBlocksOnASingleLine: Empty
-AllowShortIfStatementsOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLoopsOnASingleLine: false
 AllowShortCaseLabelsOnASingleLine: false
 AllowShortLambdasOnASingleLine: All

@@ -2,7 +2,9 @@
 
 #include "src/core/pch.hh"
 #include "src/vulkan/image.hh"
+#include <string>
 #include <unordered_map>
+#include <vector>
 #include <vulkan/vulkan_core.h>
 
 // forward declirations
@@ -26,7 +28,8 @@ private:
                const void        *rgba,
                uint32_t           w,
                uint32_t           h,
-               VkFormat           format);
+               Format             format,
+               VkSamplerAddressMode addressMode = VK_SAMPLER_ADDRESS_MODE_REPEAT);
 
   // private variables
   VkDevice              m_device = VK_NULL_HANDLE;

@@ -13,45 +13,30 @@ struct VSOutput
     float3 color    : COLOR0;
     float3 normal   : NORMAL;
     float3 worldPos : TEXCOORD2;
-    nointerpolation uint3  texIndex  : TEXCOORD1; // x = base, y = normal, z = roughness
+    nointerpolation uint3  texIndex  : TEXCOORD1;
     nointerpolation float3 baseColor : TEXCOORD3;
-    float3 objPos    : TEXCOORD4; // local position * object scale (texture space)
-    float3 objNormal : TEXCOORD5; // local space normal
-    nointerpolation float3 axisX : TEXCOORD6; // object axes in world space (unit length)
+    float3 objPos    : TEXCOORD4;
+    float3 objNormal : TEXCOORD5;
+    nointerpolation float3 axisX : TEXCOORD6;
     nointerpolation float3 axisY : TEXCOORD7;
     nointerpolation float3 axisZ : TEXCOORD8;
 };
 
-// camera, once per frame
-struct UBO
-{
-    float4x4 projection;
-    float4x4 view;
-    float4   cameraPos;
-    uint     debugView; // 0 lit, 1 normal map, 2 roughness map, 3 albedo
-};
+#include "common.slang"
 
-// one element per object
-struct SSBO
-{
-    float4x4 model;
-    float4   baseColor;
-    uint     textureIndex; // base color
-    uint     normalIndex;
-    uint     roughnessIndex;
-    uint     pad;
-};
-
-// texture tiles per world unit. 1.0 = one tile per unit of object size.
 static const float TILE = 1.0;
 
 static const uint DEBUG_LIT       = 0;
 static const uint DEBUG_NORMAL    = 1;
 static const uint DEBUG_ROUGHNESS = 2;
 static const uint DEBUG_ALBEDO    = 3;
+static const uint DEBUG_SHADOW    = 4;
 
-[[vk::binding(0, 0)]] ConstantBuffer<UBO>     ubo;
-[[vk::binding(1, 0)]] StructuredBuffer<SSBO>  ssbo;
+// Shadow tuning
+static const float SHADOW_NORMAL_OFFSET = 0.05;
+static const float SHADOW_BIAS          = 0.0005;
+
+[[vk::binding(2, 0)]] Sampler2DShadow shadowMap; 
 [[vk::binding(0, 1)]] Sampler2D textures[];
 
 [shader("vertex")]
@@ -72,7 +57,6 @@ VSOutput vertexMain(VSInput input,
     output.texIndex  = uint3(obj.textureIndex, obj.normalIndex, obj.roughnessIndex);
     output.baseColor = obj.baseColor.rgb;
 
-    // object axes in world space. mul() is used so this works with either matrix layout
     float3 ax = mul(obj.model, float4(1, 0, 0, 0)).xyz;
     float3 ay = mul(obj.model, float4(0, 1, 0, 0)).xyz;
     float3 az = mul(obj.model, float4(0, 0, 1, 0)).xyz;
@@ -82,14 +66,11 @@ VSOutput vertexMain(VSInput input,
     output.axisY = ay / scale.y;
     output.axisZ = az / scale.z;
 
-    // local position times scale: follows the object's rotation and position,
-    // but keeps texel density constant, so scaling the object repeats the texture
     output.objPos    = input.position * scale * TILE;
     output.objNormal = input.normal;
     return output;
 }
 
-// blend the 3 object-axis projections of a texture
 float4 sampleTriplanar(Sampler2D tex, float3 wp, float3 w)
 {
     return tex.Sample(wp.zy) * w.x +
@@ -97,8 +78,6 @@ float4 sampleTriplanar(Sampler2D tex, float3 wp, float3 w)
            tex.Sample(wp.xy) * w.z;
 }
 
-// triplanar normal mapping, "whiteout" blend. No tangents needed.
-// returns an object space normal
 float3 sampleTriplanarNormal(Sampler2D tex, float3 wp, float3 N, float3 w)
 {
     float3 tX = tex.Sample(wp.zy).xyz * 2.0 - 1.0;
@@ -112,11 +91,37 @@ float3 sampleTriplanarNormal(Sampler2D tex, float3 wp, float3 N, float3 w)
     return normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
 }
 
+float shadowFactor(float3 worldPos, float3 N, float3 L)
+{
+    float3 p  = worldPos + N * SHADOW_NORMAL_OFFSET;
+    float4 lp = mul(ubo.lightViewProj, float4(p, 1.0));
+    float3 c  = lp.xyz / lp.w;           
+    float2 uv = c.xy * 0.5 + 0.5;        
+
+    if (c.z > 1.0 || c.z < 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)
+        return 1.0;
+
+    float bias = max(SHADOW_BIAS * (1.0 - saturate(dot(N, L))), 0.0001);
+    float depth = c.z - bias;
+
+    // read the real size so changing ShadowMap::SIZE can't desync the PCF kernel
+    uint smW, smH;
+    shadowMap.GetDimensions(smW, smH);
+    float2 texelSize = 1.0 / float2(smW, smH);
+    float shadow = 0.0;
+    for (int x = -1; x <= 1; ++x) {
+        for (int y = -1; y <= 1; ++y) {
+            shadow += shadowMap.SampleCmpLevelZero(uv + float2(x, y) * texelSize, depth);
+        }
+    }
+    return shadow / 9.0;
+}
+
 [shader("fragment")]
 float4 fragmentMain(VSOutput input) : SV_Target
 {
-    float3 N  = normalize(input.normal);     // world, for lighting
-    float3 No = normalize(input.objNormal);  // object, for texture projection
+    float3 N  = normalize(input.normal);     
+    float3 No = normalize(input.objNormal);  
     float3 w  = abs(No);
     w = w / (w.x + w.y + w.z);
     float3 p  = input.objPos;
@@ -125,7 +130,6 @@ float4 fragmentMain(VSOutput input) : SV_Target
     Sampler2D normTex  = textures[NonUniformResourceIndex(input.texIndex.y)];
     Sampler2D roughTex = textures[NonUniformResourceIndex(input.texIndex.z)];
 
-    // debug views (ubo.debugView is uniform, so the early outs are safe)
     if (ubo.debugView == DEBUG_NORMAL)
     {
         float3 n = sampleTriplanarNormal(normTex, p, No, w);
@@ -148,7 +152,10 @@ float4 fragmentMain(VSOutput input) : SV_Target
     float3 Nm     = normalize(nLocal.x * input.axisX + nLocal.y * input.axisY + nLocal.z * input.axisZ);
     float  rough  = saturate(sampleTriplanar(roughTex, p, w).r);
 
-    float3 L     = normalize(float3(0.5, 1.0, -0.3));
+    // FIX 2: ubo.lightDir is the travel direction (towards the scene).
+    // L must point towards the light, so we negate it.
+    float3 L     = -normalize(ubo.lightDir.xyz); 
+    
     float3 V     = normalize(ubo.cameraPos.xyz - input.worldPos);
     float3 H     = normalize(L + V);
     float  ndotl = max(dot(Nm, L), 0.0);
@@ -156,6 +163,13 @@ float4 fragmentMain(VSOutput input) : SV_Target
     float gloss = 1.0 - rough;
     float spec  = pow(max(dot(Nm, H), 0.0), lerp(4.0, 128.0, gloss)) * gloss * ndotl;
 
-    float3 finalColor = albedo * (ndotl * 0.8 + 0.2) + spec * 0.5;
+    float shadow = shadowFactor(input.worldPos, N, L);
+
+    if (ubo.debugView == DEBUG_SHADOW)
+        return float4(shadow, shadow, shadow, 1.0);
+
+    float3 lightCol   = ubo.lightColor.rgb;
+    float3 finalColor = albedo * (lightCol * ndotl * shadow * 0.8 + 0.2)
+                        + lightCol * spec * shadow * 0.5;
     return float4(finalColor, base.a);
 }

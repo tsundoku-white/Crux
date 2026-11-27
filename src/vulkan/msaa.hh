@@ -7,18 +7,17 @@
 class Msaa
 {
 private:
-  Image                 m_image;
-  VkSampleCountFlagBits m_samples = VK_SAMPLE_COUNT_1_BIT;
+  Image   m_image;
+  Samples m_samples = Samples::X1;
 
 public:
   static VkSampleCountFlagBits getMaxUsableSampleCount(Context &context);
 
-  void init(Context &context, Command &command, VkFormat colorFormat, uint32_t samples);
+  void init(Context &context, Command &command, Samples samples);
   void destroy() { m_image.destroy(); }
 
-  bool enabled() const { return m_samples != VK_SAMPLE_COUNT_1_BIT; }
-
+  bool enabled() const { return m_samples != Samples::X1; }
   VkImageView getView() const { return m_image.getView(); }
   VkImage getImage() const { return m_image.getImage(); }
-  VkSampleCountFlagBits getSamples() const { return m_samples; }
+  Samples getSamples() const { return m_samples; }
 };

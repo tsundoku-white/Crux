@@ -11,10 +11,10 @@ void Context::init(Window &window, bool enabled_vsync)
   // creating the instance builder.
   vkb::InstanceBuilder builder;
   auto                 inst_ret = builder.set_app_name("Example Vulkan Application")
-                                      .request_validation_layers()
-                                      .use_default_debug_messenger()
-                                      .require_api_version(1, 4, 0)
-                                      .build();
+                                    .request_validation_layers()
+                                    .use_default_debug_messenger()
+                                    .require_api_version(1, 4, 0)
+                                    .build();
 
   // checking if the instance is valid.
   if (!inst_ret)
@@ -27,7 +27,7 @@ void Context::init(Window &window, bool enabled_vsync)
 
   // creating glfw suface.
   VkResult glfw_result =
-      glfwCreateWindowSurface(m_vkbInst, window.getHandle(), nullptr, &m_surface);
+    glfwCreateWindowSurface(m_vkbInst, window.getHandle(), nullptr, &m_surface);
   // checking if surface is valid.
   if (glfw_result != VK_SUCCESS)
   {
@@ -48,17 +48,17 @@ void Context::init(Window &window, bool enabled_vsync)
   f13.dynamicRendering = VK_TRUE;
   f13.synchronization2 = VK_TRUE;
 
-  VkPhysicalDeviceFeatures f;
+  VkPhysicalDeviceFeatures f {};
   f.samplerAnisotropy = VK_TRUE;
 
   // creating physical device builder.
   vkb::PhysicalDeviceSelector selector {m_vkbInst};
   auto                        phys_ret = selector.set_surface(m_surface)
-                                             .set_required_features(f)
-                                             .set_required_features_11(f11)
-                                             .set_required_features_12(f12)
-                                             .set_required_features_13(f13)
-                                             .select();
+                                           .set_required_features(f)
+                                           .set_required_features_11(f11)
+                                           .set_required_features_12(f12)
+                                           .set_required_features_13(f13)
+                                           .select();
   if (!phys_ret)
   {
     std::print("GPU selection failed: {}\n", phys_ret.error().message());
@@ -100,10 +100,10 @@ void Context::init(Window &window, bool enabled_vsync)
   vkb::SwapchainBuilder swapchain_builder {m_vkbDevice};
 
   swapchain_builder
-      .set_desired_present_mode(enabled_vsync ? VK_PRESENT_MODE_FIFO_KHR
-                                              : VK_PRESENT_MODE_IMMEDIATE_KHR)
-      .add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
-      .add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR);
+    .set_desired_present_mode(enabled_vsync ? VK_PRESENT_MODE_FIFO_KHR
+                                            : VK_PRESENT_MODE_IMMEDIATE_KHR)
+    .add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
+    .add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR);
 
   auto swap_ret = swapchain_builder.build(); // build LAST, after all settings
 
@@ -157,13 +157,13 @@ void Context::recreateSwapchain()
 
   // build new swapchain.
   vkb::SwapchainBuilder builder {m_vkbDevice};
-  auto                  ret = builder.set_old_swapchain(m_vkbSwapchain)
-                                  .set_desired_extent(width, height)
-                                  .set_desired_present_mode(m_vsync ? VK_PRESENT_MODE_FIFO_KHR
-                                                                    : VK_PRESENT_MODE_IMMEDIATE_KHR)
-                                  .add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
-                                  .add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR)
-                                  .build();
+  auto                  ret =
+    builder.set_old_swapchain(m_vkbSwapchain)
+      .set_desired_extent(width, height)
+      .set_desired_present_mode(m_vsync ? VK_PRESENT_MODE_FIFO_KHR : VK_PRESENT_MODE_IMMEDIATE_KHR)
+      .add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
+      .add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR)
+      .build();
 
   if (!ret)
   {
