@@ -3,13 +3,10 @@
 #include "src/core/pch.hh"
 #include <cstdint>
 
-// rename window -> platform
-// and handle -> window
-
-class Window
+class Platform
 {
 private:
-  GLFWwindow *m_handle = nullptr;
+  GLFWwindow *m_window = nullptr;
   uint32_t    m_width  = 900;
   uint32_t    m_height = 900;
   std::string m_title  = "Crux";
@@ -28,5 +25,5 @@ public:
   bool frameResized = false;
 
   // -- getters ----------
-  GLFWwindow *getHandle() const { return m_handle; }
+  GLFWwindow *getWindow() const { return m_window; }
 };

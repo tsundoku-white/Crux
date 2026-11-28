@@ -1,10 +1,10 @@
 #include "descriptor.hh"
 #include "src/vulkan/context.hh"
 #include "src/vulkan/draw_call.hh"
-#include <array>
-#include <vulkan/vulkan_core.h>
+#include "src/vulkan/UBO.hh"
+#include "src/vulkan/shadow_map.hh"
 
-void Descriptor::init(Context &context, uint32_t framesInFlight)
+void Descriptor::init(Context &context, ShadowMap &shadow, uint32_t framesInFlight)
 {
   m_device         = context.getDevice();
   m_allocator      = context.getAllocator();
@@ -143,11 +143,9 @@ void Descriptor::init(Context &context, uint32_t framesInFlight)
     vkUpdateDescriptorSets(m_device, static_cast<uint32_t>(writes.size()), writes.data(), 0,
                            nullptr);
   }
-}
 
-void Descriptor::setShadowMap(VkImageView view, VkSampler sampler)
-{
-  VkDescriptorImageInfo info{sampler, view, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL};
+  VkDescriptorImageInfo info{shadow.getSampler(), shadow.getView(),
+                             VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL};
   for (uint32_t i = 0; i < m_framesInFlight; ++i)
   {
     VkWriteDescriptorSet w{};

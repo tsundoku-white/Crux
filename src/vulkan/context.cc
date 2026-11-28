@@ -1,12 +1,12 @@
 #include "context.hh"
-#include "src/platform/window.hh"
+#include "src/platform/platform.hh"
 #include <vulkan/vulkan_core.h>
 
-void Context::init(Window &window, bool enabled_vsync)
+void Context::init(Platform &platform, bool enabled_vsync)
 {
   m_vsync = enabled_vsync;
   // getting the window handle.
-  m_windowHandle = window.getHandle();
+  m_windowHandle = platform.getWindow();
 
   // creating the instance builder.
   vkb::InstanceBuilder builder;
@@ -27,7 +27,7 @@ void Context::init(Window &window, bool enabled_vsync)
 
   // creating glfw suface.
   VkResult glfw_result =
-    glfwCreateWindowSurface(m_vkbInst, window.getHandle(), nullptr, &m_surface);
+    glfwCreateWindowSurface(m_vkbInst, platform.getWindow(), nullptr, &m_surface);
   // checking if surface is valid.
   if (glfw_result != VK_SUCCESS)
   {

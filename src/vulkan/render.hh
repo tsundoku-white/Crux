@@ -10,7 +10,7 @@
 class Command;
 class Context;
 class Pipeline;
-class Window;
+class Platform;
 class Descriptor;
 
 class Render
@@ -43,7 +43,7 @@ public:
             ShadowMap   &shadowMap);
   void destroy();
   void draw(Context         &context,
-            Window          &window,
+            Platform        &platform,
             Command         *command,
             Pipeline        &pipeline,
             Descriptor      &descriptor,

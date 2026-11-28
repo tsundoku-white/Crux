@@ -1,7 +1,7 @@
 #pragma once
 
 #include "src/ecs/register.hh"
-#include "src/platform/window.hh"
+#include "src/platform/platform.hh"
 #include "src/platform/input.hh"
 #include "src/vulkan/context.hh"
 #include "src/vulkan/descriptor.hh"
@@ -20,7 +20,7 @@ class Engine
 {
 private:
   // rendering
-  Window          m_window;
+  Platform        m_platform;
   Context         m_context;
   Pipeline        m_pipeline;
   Command         m_command;

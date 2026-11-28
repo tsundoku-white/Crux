@@ -1,8 +1,9 @@
 #include "input.hh"
+#include "src/platform/platform.hh"
 
-void Input::init(Window &window)
+void Input::init(Platform &platform)
 {
-  m_handle = window.getHandle();
+  m_handle = platform.getWindow();
 
   glfwGetCursorPos(m_handle, &xpos, &ypos);
   lastXpos  = xpos;
@@ -11,15 +12,30 @@ void Input::init(Window &window)
   deltaYpos = 0.0;
 }
 
-void Input::visibleCursor(bool value) { m_isMouseVisible = value; }
+void Input::visibleCursor(bool value)
+{
+  m_isMouseVisible = value;
+}
 
-void Input::lockCursor(bool value) { m_isMouseCaptured = value; }
+void Input::lockCursor(bool value)
+{
+  m_isMouseCaptured = value;
+}
 
-bool Input::isKeyHeld(Key key) { return glfwGetKey(m_handle, static_cast<int>(key)) == GLFW_PRESS; }
+bool Input::isKeyHeld(Key key)
+{
+  return glfwGetKey(m_handle, static_cast<int>(key)) == GLFW_PRESS;
+}
 
-glm::vec2 Input::getMouseLocation() { return glm::vec2(xpos, -ypos); }
+glm::vec2 Input::getMouseLocation()
+{
+  return glm::vec2(xpos, -ypos);
+}
 
-glm::vec2 Input::getMouseDelta() { return glm::vec2(deltaXpos, -deltaYpos); }
+glm::vec2 Input::getMouseDelta()
+{
+  return glm::vec2(deltaXpos, -deltaYpos);
+}
 
 void Input::update()
 {

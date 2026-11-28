@@ -1,7 +1,7 @@
 #pragma once
 
 #include "src/core/pch.hh"
-#include "src/platform/window.hh"
+#include "src/platform/platform.hh"
 
 enum class Key
 {
@@ -113,7 +113,7 @@ private:
 
 public:
   // -- functions ---------
-  void init(Window &window);
+  void init(Platform &platform);
 
   void visibleCursor(bool value);
   void lockCursor(bool value);
@@ -122,5 +122,5 @@ public:
 
   glm::vec2 getMouseLocation();
   glm::vec2 getMouseDelta();
-  void      update();
+  void update();
 };

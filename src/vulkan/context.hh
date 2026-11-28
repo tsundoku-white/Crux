@@ -3,7 +3,7 @@
 #include "src/core/pch.hh"
 #include <vulkan/vulkan_core.h>
 
-class Window;
+class Platform;
 
 class Context
 {
@@ -29,7 +29,7 @@ private:
 
 public:
   // -- functions ----------
-  void init(Window &window, bool enabled_vsync);
+  void init(Platform &platform, bool enabled_vsync);
   void destroy();
   void recreateSwapchain();
 

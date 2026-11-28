@@ -1,10 +1,9 @@
 #pragma once
 
 #include "src/core/pch.hh"
-#include "src/vulkan/UBO.hh"
-#include <cstdint>
 
 class Context;
+class ShadowMap;
 
 class Descriptor
 {
@@ -26,7 +25,7 @@ private:
   std::vector<void *>        m_ssboMapped  = {};
 
 public:
-  void init(Context &context, uint32_t framesInFlight);
+  void init(Context &context, ShadowMap &shadow, uint32_t framesInFlight);
   void destroy();
 
   template <typename T>
@@ -45,5 +44,4 @@ public:
 
   VkDescriptorSetLayout getLayout() const { return m_layout; }
   const std::vector<VkDescriptorSet> &getSets() const { return m_sets; }
-  void setShadowMap(VkImageView view, VkSampler sampler);
 };

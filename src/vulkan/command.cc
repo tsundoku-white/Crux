@@ -90,9 +90,9 @@ void Command::record(uint32_t                       currentFrame,
                      Pipeline                      &pipeline,
                      Descriptor                    &descriptor,
                      VkDescriptorSet                textureSet,
-                     DepthBuffer                   &depthBuffer,
-                     Msaa                          &msaa,
-                     ShadowMap                     &shadow,
+                     DepthBuffer                   *depthBuffer,
+                     Msaa                          *msaa,
+                     ShadowMap                     *shadow,
                      std::span<const DrawCall>      drawCalls,
                      const std::optional<DrawCall> &skyDraw)
 {
@@ -106,23 +106,17 @@ void Command::record(uint32_t                       currentFrame,
   begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
   if (vkBeginCommandBuffer(cmd, &begin) != VK_SUCCESS)
     throw std::runtime_error("failed to begin command buffer!");
-
-  // ---------------------------------------------------------------------------
-  // FIX: shadow pass first, using its own pipeline layout (set 0 only).
-  // Transition the shadow image DepthRead -> DepthAttachment, render, then
-  // transition back to DepthRead so the main pass can sample it.
-  // ---------------------------------------------------------------------------
-  shadow.image().transition(cmd, ImageState::DepthRead, ImageState::DepthAttachment);
+  shadow->image().transition(cmd, ImageState::DepthRead, ImageState::DepthAttachment);
 
   VkRenderingAttachmentInfo sd{};
   sd.sType                   = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-  sd.imageView               = shadow.getView();
+  sd.imageView               = shadow->getView();
   sd.imageLayout             = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
   sd.loadOp                  = VK_ATTACHMENT_LOAD_OP_CLEAR;
   sd.storeOp                 = VK_ATTACHMENT_STORE_OP_STORE;
   sd.clearValue.depthStencil = {1.0f, 0};
 
-  const VkExtent2D se = shadow.getExtent();
+  const VkExtent2D se = shadow->getExtent();
   VkRenderingInfo  sri{};
   sri.sType            = VK_STRUCTURE_TYPE_RENDERING_INFO;
   sri.renderArea       = {{0, 0}, se};
@@ -132,7 +126,6 @@ void Command::record(uint32_t                       currentFrame,
   vkCmdBeginRendering(cmd, &sri);
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.getShadowPipeline());
 
-  // CHECK
   VkDescriptorSet set0 = descriptor.getSets()[currentFrame];
   vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.getShadowLayout(), 0, 1,
                           &set0, 0, nullptr);
@@ -152,29 +145,26 @@ void Command::record(uint32_t                       currentFrame,
   }
   vkCmdEndRendering(cmd);
 
-  shadow.image().transition(cmd, ImageState::DepthAttachment, ImageState::DepthRead);
+  shadow->image().transition(cmd, ImageState::DepthAttachment, ImageState::DepthRead);
 
   transitionImage(cmd, image, VK_IMAGE_ASPECT_COLOR_BIT, ImageState::Undefined,
                   ImageState::ColorAttachment);
 
-  if (msaa.enabled())
+  if (msaa->enabled())
   {
-    // FIX: on frame 0 the MSAA image may still be UNDEFINED; DepthAttachment ->
-    // DepthAttachment is a no-op that won't transition from UNDEFINED. Let
-    // transitionImage handle UNDEFINED -> ColorAttachment on first use.
-    transitionImage(cmd, msaa.getImage(), VK_IMAGE_ASPECT_COLOR_BIT, ImageState::Undefined,
+    transitionImage(cmd, msaa->getImage(), VK_IMAGE_ASPECT_COLOR_BIT, ImageState::Undefined,
                     ImageState::ColorAttachment);
   }
-  transitionImage(cmd, depthBuffer.getImage(), VK_IMAGE_ASPECT_DEPTH_BIT, ImageState::Undefined,
+  transitionImage(cmd, depthBuffer->getImage(), VK_IMAGE_ASPECT_DEPTH_BIT, ImageState::Undefined,
                   ImageState::DepthAttachment);
 
   VkRenderingAttachmentInfo color{};
   color.sType            = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
   color.loadOp           = VK_ATTACHMENT_LOAD_OP_CLEAR;
   color.clearValue.color = {{0.1f, 0.2f, 0.4f, 1.0f}};
-  if (msaa.enabled())
+  if (msaa->enabled())
   {
-    color.imageView          = msaa.getView();
+    color.imageView          = msaa->getView();
     color.imageLayout        = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     color.resolveMode        = VK_RESOLVE_MODE_AVERAGE_BIT;
     color.resolveImageView   = swapView;
@@ -191,7 +181,7 @@ void Command::record(uint32_t                       currentFrame,
 
   VkRenderingAttachmentInfo depth{};
   depth.sType                   = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-  depth.imageView               = depthBuffer.getView();
+  depth.imageView               = depthBuffer->getView();
   depth.imageLayout             = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
   depth.loadOp                  = VK_ATTACHMENT_LOAD_OP_CLEAR;
   depth.storeOp                 = VK_ATTACHMENT_STORE_OP_DONT_CARE;

@@ -36,9 +36,9 @@ public:
               Pipeline                      &pipeline,
               Descriptor                    &descriptor,
               VkDescriptorSet                textureSet,
-              DepthBuffer                   &depthBuffer,
-              Msaa                          &msaa,
-              ShadowMap                     &shadow,
+              DepthBuffer                   *depthBuffer,
+              Msaa                          *msaa,
+              ShadowMap                     *shadow,
               std::span<const DrawCall>      drawCalls,
               const std::optional<DrawCall> &skyDraw);
 

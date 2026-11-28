@@ -2,9 +2,9 @@
 
 #include "src/vulkan/context.hh"
 #include "src/vulkan/image.hh"
-#include <vulkan/vulkan_core.h>
 
 class Command;
+class Msaa;
 
 class DepthBuffer
 {

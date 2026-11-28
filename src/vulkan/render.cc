@@ -1,5 +1,5 @@
 #include "render.hh"
-#include "src/platform/window.hh"
+#include "src/platform/platform.hh"
 #include "src/resource/resource_manager.hh"
 #include "src/vulkan/command.hh"
 #include "src/vulkan/context.hh"
@@ -63,8 +63,6 @@ void Render::recreate(Context &context, Command &command, ResourceManager &resou
   m_depthBuffer->destroy();
   m_msaa->destroy();
 
-  // msaa first: the depth buffer takes its sample count from it. getSamples() is the clamped
-  // value chosen at startup, so the sample count survives a resize.
   m_msaa->init(context, command, m_msaa->getSamples());
   m_depthBuffer->init(context, command, *m_msaa);
 }
@@ -88,7 +86,7 @@ void Render::init(Context     &context,
 
 auto lastTime = std::chrono::steady_clock::now();
 void Render::draw(Context         &context,
-                  Window          &window,
+                  Platform        &platform,
                   Command         *command,
                   Pipeline        &pipeline,
                   Descriptor      &descriptor,
@@ -120,7 +118,7 @@ void Render::draw(Context         &context,
   resourceManger.update(m_currentFrame);
 
   command->record(m_currentFrame, imageIndex, context, pipeline, descriptor, textures.getSet(),
-                  *m_depthBuffer, *m_msaa, *m_shadowMap, resourceManger.drawCalls(),
+                  m_depthBuffer, m_msaa, m_shadowMap, resourceManger.drawCalls(),
                   resourceManger.skyDraw());
   VkSemaphore          waitSemaphores[]   = {m_availableSemaphores[m_currentFrame]};
   VkPipelineStageFlags waitStages[]       = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
@@ -150,9 +148,9 @@ void Render::draw(Context         &context,
 
   result = vkQueuePresentKHR(m_presentQueue, &presentInfo);
 
-  if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || window.frameResized)
+  if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || platform.frameResized)
   {
-    window.frameResized = false;
+    platform.frameResized = false;
     recreate(context, *command, resourceManger);
   }
   else if (result != VK_SUCCESS)

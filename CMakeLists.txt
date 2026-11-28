@@ -104,7 +104,7 @@ add_executable(Crux
   src/main.cc
   src/engine.cc
 
-  src/platform/window.cc
+  src/platform/platform.cc
   src/platform/input.cc
 
   src/vulkan/context.cc
